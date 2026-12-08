@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Couch Player trailer frame</title>
+<!--
+  A one-page YouTube embed host.
+
+  A packaged TV app is served from file://, and YouTube will not embed into a file:// origin --
+  a direct iframe to youtube.com/embed/<id> renders "Video player configuration error" and
+  nothing plays. Serving this one page over http(s) fixes it: the app points an iframe here,
+  this page embeds the player, and YouTube sees this host as the origin.
+
+  It also reports when the picture actually starts. The app cannot see into a cross-origin
+  frame, so without this it would have to reveal the frame on a timer -- which on a slow start
+  means a black rectangle where the artwork used to be. This page posts "playing", "ended" or
+  "failed" to the parent, and the app keeps artwork up until "playing" arrives.
+
+  Usage: <this page>?id=<youtube id>&mute=0|1
+  Nothing else is sent: no title, no profile, no account, nothing identifying a viewer.
+  The host sees only which trailer was asked for.
+
+  MIT licensed. Part of a personal project; no affiliation with YouTube or Google.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #p { display: block; border: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="p"></div>
+<script>
+(function () {
+  "use strict";
+  var q = new URLSearchParams(location.search);
+  // Only ever treat this as a YouTube id. Anything else is ignored rather than placed in a URL.
+  var id = (q.get("id") || "").match(/^[A-Za-z0-9_-]{6,20}$/) ? q.get("id") : "";
+  var mute = q.get("mute") === "0" ? 0 : 1;
+
+  function tell(what) {
+    try { parent.postMessage({ couchTrailer: what }, "*"); } catch (e) {}
+  }
+  if (!id) { tell("failed"); return; }
+
+  var tag = document.createElement("script");
+  tag.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(tag);
+  tag.onerror = function () { tell("failed"); };
+
+  // If the API never arrives or the player never starts, say so, so the app can put the
+  // artwork back instead of leaving a black rectangle up.
+  var started = false;
+  setTimeout(function () { if (!started) tell("failed"); }, 12000);
+
+  window.onYouTubeIframeAPIReady = function () {
+    new YT.Player("p", {
+      videoId: id,
+      host: "https://www.youtube-nocookie.com",
+      playerVars: {
+        autoplay: 1, mute: mute, controls: 0, playsinline: 1, rel: 0,
+        modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0
+      },
+      events: {
+        onReady: function (e) { if (!mute) { e.target.unMute(); e.target.setVolume(100); } e.target.playVideo(); },
+        onStateChange: function (e) {
+          if (e.data === YT.PlayerState.PLAYING) { started = true; tell("playing"); }
+          if (e.data === YT.PlayerState.ENDED) tell("ended");
+        },
+        onError: function () { tell("failed"); }
+      }
+    });
+  };
+})();
+</script>
+</body>
+</html>
