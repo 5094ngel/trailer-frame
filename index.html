@@ -22,6 +22,10 @@
 
   MIT licensed. Part of a personal project; no affiliation with YouTube or Google.
 -->
+<link rel="preconnect" href="https://www.youtube.com" crossorigin>
+<link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin>
+<link rel="preconnect" href="https://i.ytimg.com" crossorigin>
+<link rel="preconnect" href="https://rr1---sn-ab5l6nz6.googlevideo.com" crossorigin>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   #p { display: block; border: 0; width: 100%; height: 100%; }
@@ -49,8 +53,14 @@
 
   // If the API never arrives or the player never starts, say so, so the app can put the
   // artwork back instead of leaving a black rectangle up.
+  //
+  // 30s, not 12s. A TV fetches this page, then the YouTube API, then the player, on a slow SoC
+  // over whatever the house wifi is doing -- measured past 12s on an LG panel when this page is
+  // served from the internet rather than the same LAN, which made the trailer never appear.
+  // Waiting longer costs nothing visible: the app keeps the artwork up until "playing" arrives,
+  // so the only effect of a late start is a late start.
   var started = false;
-  setTimeout(function () { if (!started) tell("failed"); }, 12000);
+  setTimeout(function () { if (!started) tell("failed"); }, 30000);
 
   window.onYouTubeIframeAPIReady = function () {
     new YT.Player("p", {
