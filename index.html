@@ -53,13 +53,13 @@
   // If the API never arrives or the player never starts, say so, so the app can put the
   // artwork back instead of leaving a black rectangle up.
   //
-  // 30s, not 12s. A TV fetches this page, then the YouTube API, then the player, on a slow SoC
-  // over whatever the house wifi is doing -- measured past 12s on an LG panel when this page is
-  // served from the internet rather than the same LAN, which made the trailer never appear.
-  // Waiting longer costs nothing visible: the app keeps the artwork up until "playing" arrives,
-  // so the only effect of a late start is a late start.
+  // 20s, not 12s. A TV fetches this page, then the YouTube API, then the player, on a slow SoC
+  // over whatever the house wifi is doing: measured at 10.0s on an LG panel with this page
+  // served from the internet rather than the same LAN, which left almost nothing in a 12s
+  // budget and made the trailer appear only sometimes. 20s is twice the measurement, and not
+  // more, because an embedder may be holding something back while it waits for this answer.
   var started = false;
-  setTimeout(function () { if (!started) tell("failed"); }, 30000);
+  setTimeout(function () { if (!started) tell("failed"); }, 20000);
 
   window.onYouTubeIframeAPIReady = function () {
     new YT.Player("p", {
