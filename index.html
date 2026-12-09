@@ -61,18 +61,39 @@
   var started = false;
   setTimeout(function () { if (!started) tell("failed"); }, 20000);
 
+  // A trailer is a billboard: no subtitles, even when the uploader turns them on by default.
+  // cc_load_policy:0 is only a hint YouTube may ignore, so the captions module is also unloaded
+  // once the player is ready and again when playback starts (it can reload with the video).
+  function noCaptions(player) {
+    try { player.unloadModule("captions"); } catch (_) {}
+    try { player.unloadModule("cc"); } catch (_) {}
+    try { player.setOption("captions", "track", {}); } catch (_) {}
+  }
+
+  // Sound comes in quietly and rises a little over the first seconds, rather than a billboard
+  // starting at full volume. Volumes are YouTube's 0-100 scale, on top of the TV's own volume.
+  var START_VOLUME = 15, END_VOLUME = 40, FADE_MS = 8000;
+  function fadeIn(player) {
+    var began = Date.now();
+    var timer = setInterval(function () {
+      var t = Math.min(1, (Date.now() - began) / FADE_MS);
+      try { player.setVolume(Math.round(START_VOLUME + (END_VOLUME - START_VOLUME) * t)); } catch (_) {}
+      if (t >= 1) clearInterval(timer);
+    }, 250);
+  }
+
   window.onYouTubeIframeAPIReady = function () {
     new YT.Player("p", {
       videoId: id,
       host: "https://www.youtube-nocookie.com",
       playerVars: {
         autoplay: 1, mute: mute, controls: 0, playsinline: 1, rel: 0,
-        modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0
+        modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, cc_load_policy: 0
       },
       events: {
-        onReady: function (e) { if (!mute) { e.target.unMute(); e.target.setVolume(100); } e.target.playVideo(); },
+        onReady: function (e) { noCaptions(e.target); if (!mute) { e.target.unMute(); e.target.setVolume(START_VOLUME); } e.target.playVideo(); },
         onStateChange: function (e) {
-          if (e.data === YT.PlayerState.PLAYING) { started = true; tell("playing"); }
+          if (e.data === YT.PlayerState.PLAYING) { noCaptions(e.target); if (!started && !mute) fadeIn(e.target); started = true; tell("playing"); }
           if (e.data === YT.PlayerState.ENDED) tell("ended");
         },
         onError: function () { tell("failed"); }
